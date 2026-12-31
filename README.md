@@ -1,8 +1,8 @@
 # LangGraph Practice
 
-This folder contains beginner LangGraph examples that demonstrate how to
-define state, add nodes, connect them with edges, compile a graph, invoke it,
-and visualize the resulting workflow.
+This folder contains beginner and tool-enabled LangGraph examples. They
+demonstrate typed state, nodes, edges, conditional routing, tool calls,
+compiled graphs, graph invocation, and visualization.
 
 ## Files
 
@@ -10,19 +10,32 @@ and visualize the resulting workflow.
   linear graph.
 - `state.ipynb` - A notebook version that builds a simpler graph and explores
   LangGraph state and graph behavior.
-- `graph.png` - A generated Mermaid graph image from the Python example.
+- `assistant.py` - A Gemini-backed assistant graph with conditional routing
+  between an assistant node and a tool node.
+- `requirements.txt` - Standalone dependencies for this folder.
+- `Dockerfile` - Container configuration that installs the requirements and
+  runs `state.py`.
+- `graph.png` - A generated Mermaid graph image from `state.py`.
+- `graph1.png` - A generated graph image from the assistant example.
 
 ## Requirements
 
 - Python 3.13 or newer
-- `uv`
-- The workspace dependencies from the project root `pyproject.toml`
+- `pip` or `uv`
+- A Google API key for `assistant.py`
 
-From the workspace root, install the dependencies with:
+The folder has a standalone `requirements.txt`. From this folder, install
+the dependencies with:
 
 ```bash
-uv sync
+python -m pip install -r requirements.txt
 ```
+
+The requirements contain `langgraph`, `grandalf`, `langchain-google-genai`,
+`langchain-core`, and `dotenv`.
+
+Alternatively, the workspace root has a `pyproject.toml` and `uv.lock`; you
+can use `uv sync` from the workspace root instead.
 
 ## Run the Python Example
 
@@ -30,7 +43,7 @@ From the workspace root:
 
 ```bash
 cd growtech/langgraph
-uv run python state.py
+python state.py
 ```
 
 The script:
@@ -46,16 +59,71 @@ The script:
 The final result has the greeting from the `greet_rahul` node because that node
 runs after `greeting_node`.
 
+## Run the Gemini Assistant
+
+Create a `.env` file in this folder:
+
+```dotenv
+GOOGLE_API_KEY=your-google-api-key
+```
+
+Then run:
+
+```bash
+cd growtech/langgraph
+python assistant.py
+```
+
+The assistant graph:
+
+1. Loads `GOOGLE_API_KEY` from `.env`.
+2. Initializes `ChatGoogleGenerativeAI` with `gemini-3.5-flash-lite`.
+3. Defines an `add_numbers` tool.
+4. Stores conversation messages in a typed `State`.
+5. Routes from the assistant to the tool node when Gemini requests a tool.
+6. Returns from the tool node to the assistant for a final response.
+7. Ends when the assistant responds without a tool call.
+
+The example asks: `What is 2 + 2? Use tools.` It prints each generated
+message or tool call.
+
+The `.env` file is ignored by the folder's `.gitignore` and must not be
+committed.
+
 ## Open the Notebook
 
-From the workspace root:
+From the workspace root, with Jupyter installed by the workspace dependencies:
 
 ```bash
 uv run jupyter notebook growtech/langgraph/state.ipynb
 ```
 
+If you installed only this folder's `requirements.txt`, install Jupyter
+separately with `python -m pip install jupyter`, then run
+`python -m jupyter notebook state.ipynb` from this folder.
+
 The notebook demonstrates a smaller graph that starts at `START`, runs a
 `greeting_node`, and ends at `END`.
+
+## Run with Docker
+
+From this folder:
+
+```bash
+docker build -t langgraph-practice .
+docker run --rm langgraph-practice
+```
+
+The Dockerfile uses Python 3.13 slim, installs `requirements.txt`, copies the
+folder, and runs `state.py` by default.
+
+To run `assistant.py` in the container, pass the API key and override the
+command:
+
+```bash
+docker run --rm -e GOOGLE_API_KEY=your-google-api-key \
+  langgraph-practice python assistant.py
+```
 
 ## Key LangGraph Concepts
 
@@ -67,3 +135,7 @@ The notebook demonstrates a smaller graph that starts at `START`, runs a
 - `compile()` creates an executable compiled graph.
 - `invoke()` runs the graph with an initial state dictionary.
 - `get_graph()` exposes the graph for ASCII or image visualization.
+- `Annotated` with `add_messages` stores and updates conversation history.
+- `ToolNode` executes tools requested by a model.
+- `tools_condition` selects a tool route or the graph end.
+- Conditional edges route execution based on the model's response.
